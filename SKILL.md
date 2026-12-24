@@ -69,6 +69,10 @@ node assets/seed.mjs \
 (`spring-menu-poster.html`, "Spring Menu Poster") - never the format, the tool, or a placeholder.
 The seeder refuses generic names (`design.html`, `index.html`, `output.html`, "Untitled").
 
+**Long pages need a picture for phones.** The seeder warns about an artboard over 3 million px
+without a `preview`: screenshot it with any browser at hand, pass it with `--image` and name it in
+`canvas.json`, or a phone may close the tab while drawing it.
+
 ### 3. Check it
 
 `node assets/seed.mjs --check spring-menu-poster.html` must print `ok:` with the title and the

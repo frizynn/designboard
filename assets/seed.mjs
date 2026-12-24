@@ -96,7 +96,13 @@ if (canvas.pages) {
 const checkPage = (o, what) => {
   if (o.page && !pageIds.has(o.page)) die(`${what} references unlisted page "${o.page}"`);
 };
-for (const a of canvas.artboards || []) checkPage(a, `artboard ${a.file}`);
+for (const a of canvas.artboards || []) {
+  checkPage(a, `artboard ${a.file}`);
+  if (a.preview != null && !imgNames.has(a.preview))
+    die(`artboard ${a.file} has preview "${a.preview}", which was not passed with --image`);
+  if (a.preview == null && (a.w || 800) * (a.h || 600) > 3e6)
+    warn(`${a.file} is ${a.w}x${a.h}: a phone may run out of memory drawing it live - give it a "preview" image`);
+}
 
 const noteIds = new Set();
 for (const n of canvas.notes || []) {

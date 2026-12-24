@@ -120,6 +120,11 @@ ok("a swipe on a name strip scrolls unless its artboard is selected, and two tap
   /if \(strip && !readOnly && boardSel === strip\.closest/.test(tpl) && /if \(!coarseMq\.matches\) focusOn\(cur\(\)\)/.test(tpl));
 ok("an open prototype scrolls natively under the fingers",
   /#focus \.fwrap\.own\{overflow:auto;touch-action:auto/.test(tpl) && /active: \(\) => !!fcam && !fcam\.box/.test(tpl));
+ok("a phone shows an artboard's preview picture instead of a live frame",
+  /const shot = coarseMq\.matches && b\.preview && files\[b\.preview\];/.test(tpl) && /editsFrames\(\) && frames\.has\(file\)/.test(tpl));
+writeFileSync(join(dir, "prev.json"), JSON.stringify({ artboards: [{ file: "Main.html", w: 800, h: 600, preview: "nope.webp" }] }));
+ok("rejects a preview that is not among the images", /was not passed with --image/.test(rejects(["--template", TPL, "--out",
+  "a-poster.html", "--title", "A Poster", "--artboard", join(dir, "Main.html"), "--canvas", join(dir, "prev.json")])));
 ok("a long page opens by its first screen", /function startK\(b\) \{\s*b = firstScreen\(b\);/.test(tpl) && /s0 = b && firstScreen\(b\)/.test(tpl));
 writeFileSync(join(dir, "fill.json"), JSON.stringify({ launch: { view: "canvas", fill: 2 } }));
 ok("rejects a launch fill outside (0, 1]",
