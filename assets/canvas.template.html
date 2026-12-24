@@ -260,20 +260,29 @@
     #focusbar button,#stagebar button{min-height:44px;min-width:44px}
   }
   @media (hover:none) and (pointer:coarse){ .menu kbd{display:none} }
-  /* phone: one row of page and tool menus on top, the touch bar at the bottom */
+  /* phone: play and the panel sit in the header (Save is in the title menu), a small page and tools
+     pill floats under it, and the touch bar is at the bottom */
   @media (max-width:640px){
-    :root{--side-w:100vw}
+    :root{--side-w:100vw;--head-h:48px}
+    #doc-btn{max-width:calc(100vw - 118px);font-size:14px}
+    #t-save{display:none}
     #head{padding-left:max(10px,env(safe-area-inset-left));padding-right:max(12px,env(safe-area-inset-right))}
-    #pills{top:8px;left:max(8px,env(safe-area-inset-left));right:max(8px,env(safe-area-inset-right))}
-    #toolbar{flex:1;min-width:0}
-    #page-btn{flex:1;min-width:0;justify-content:space-between}
+    #pills{top:8px;left:max(8px,env(safe-area-inset-left));right:max(8px,env(safe-area-inset-right));z-index:9}
+    #toolbar,#mbar{padding:0}
+    #toolbar{min-width:0;max-width:100%}
+    #page-btn{min-width:0}
+    #hud{position:fixed;top:2px;right:max(6px,env(safe-area-inset-right));padding:0;gap:0;
+      background:none;border:0;box-shadow:none}
+    .board-strip .ic{gap:0}
+    .board-strip .ic .dl{display:none}
+    .board-strip .ic .play{font-size:0;gap:0;padding:5px 7px}
     #toolbar .sep,#tools,#hud .sep,#zoom-btn{display:none}
     #tool-btn{display:flex}
     body.side #hud{transform:none}
     #mbar{display:flex;left:max(8px,env(safe-area-inset-left));right:max(8px,env(safe-area-inset-right));
       transform:none;justify-content:space-between}
     #mbar .sep{margin:0 2px}
-    body.side #mbar{display:none}
+    body.side #mbar,body.side #toolbar{display:none}
     .menu{max-width:calc(100vw - 16px)}
   }
 
@@ -751,7 +760,7 @@ function makeBoard(b) {
   const strip = document.createElement("div"); strip.className = "board-strip";
   const nm = document.createElement("div"); nm.className = "nm";
   const ic = document.createElement("div"); ic.className = "ic";
-  const bd = document.createElement("button"); bd.innerHTML = ICON.down; bd.title = "Download HTML";
+  const bd = document.createElement("button"); bd.className = "dl"; bd.innerHTML = ICON.down; bd.title = "Download HTML";
   bd.setAttribute("aria-label", "Download HTML");
   bd.onclick = (ev) => { ev.stopPropagation(); dl(file); };
   const bx = document.createElement("button"); bx.className = "exp"; bx.innerHTML = ICON.expand;
@@ -1378,7 +1387,8 @@ for (const g of ["gesturestart", "gesturechange", "gestureend"])
 /* ---- touch camera ---------------------------------------------------------- */
 // Fingers are handled here rather than by the browser (touch-action: none): one finger pans
 // with momentum, two pinch around their midpoint, and taps go to the surface. A surface is
-// { active(), owns(e), pan(dx, dy), zoom(f, x, y), tap(e), dbl(e), cancel() }, in client px.
+// { active(), owns(e), pan(dx, dy), zoom(f, x, y), tap(e), dbl(e), cancel(), settle()? },
+// in client px.
 const fingers = new Map();   // pointerId -> { el, x, y }
 let pinching = false, fly = 0;
 const stopFling = () => { cancelAnimationFrame(fly); fly = 0; };
@@ -1408,7 +1418,13 @@ function touchCamera(el, t) {
     if (!one || one.id !== e.pointerId) return;
     e.stopPropagation();
     if (!one.moved && Math.hypot(p.x - one.x0, p.y - one.y0) < 8) return;
-    t.pan(one.moved ? p.x - lx : p.x - one.x0, one.moved ? p.y - ly : p.y - one.y0);
+    let dx = one.moved ? p.x - lx : p.x - one.x0, dy = one.moved ? p.y - ly : p.y - one.y0;
+    // A clearly vertical or horizontal swipe stays on its axis until the finger really leaves it.
+    const ax = Math.abs(p.x - one.x0), ay = Math.abs(p.y - one.y0);
+    if (!one.moved) one.axis = ay > ax * 2 ? "y" : ax > ay * 2 ? "x" : null;
+    else if (one.axis && (one.axis === "y" ? ax : ay) > 40) one.axis = null;
+    if (one.axis === "y") dx = 0; else if (one.axis === "x") dy = 0;
+    t.pan(dx, dy);
     one.moved = true;
     one.v.push([e.timeStamp, p.x, p.y]); while (one.v.length > 2 && e.timeStamp - one.v[0][0] > 100) one.v.shift();
   }, true);
@@ -1421,6 +1437,7 @@ function touchCamera(el, t) {
       if (rest.length >= 2) { pin = pair(); return; }
       pin = null; pinching = false;
       if (rest.length === 1) { const [id, q] = rest[0]; one = { id, x0: q.x, y0: q.y, t0: e.timeStamp, moved: true, v: [] }; }
+      else if (t.settle) t.settle();
       return;
     }
     if (!one || one.id !== e.pointerId) return;
@@ -1434,13 +1451,15 @@ function touchCamera(el, t) {
       return dbl ? t.dbl(e) : t.tap(e);
     }
     const a = o.v[0], b = o.v[o.v.length - 1];   // momentum from the last 100 ms, none after a pause
-    if (!a || a === b || e.timeStamp - b[0] > 60) return;
+    const rest = () => { if (t.settle) t.settle(); };
+    if (!a || a === b || e.timeStamp - b[0] > 60) return rest();
     let vx = (b[1] - a[1]) / (b[0] - a[0]), vy = (b[2] - a[2]) / (b[0] - a[0]);
-    if (Math.hypot(vx, vy) < 0.25) return;
+    if (o.axis === "y") vx = 0; else if (o.axis === "x") vy = 0;
+    if (Math.hypot(vx, vy) < 0.25) return rest();
     let last = performance.now();
     const coast = (now) => { const dt = Math.min(32, now - last); last = now;
       const f = Math.exp(-dt / 325); vx *= f; vy *= f; t.pan(vx * dt, vy * dt);
-      fly = Math.hypot(vx, vy) > 0.02 ? requestAnimationFrame(coast) : 0; };
+      fly = Math.hypot(vx, vy) > 0.02 ? requestAnimationFrame(coast) : 0; if (!fly) rest(); };
     fly = requestAnimationFrame(coast);
   };
   el.addEventListener("pointerup", up, true);
@@ -1453,8 +1472,9 @@ touchCamera(viewport, {
     if (t.closest("button") || (!readOnly && t.closest(".board-strip, .note"))) return false;
     return !(["pen", "arrow", "note"].includes(mode) && !readOnly);
   },
-  pan: (dx, dy) => { view.x += dx; view.y += dy; touched = true; apply(); },
+  pan: (dx, dy) => { view.x += dx; view.y += dy; keepInSight(); touched = true; apply(); },
   zoom: (f, x, y) => { const r = vpRect(); zoomBy(f, x - r.left, y - r.top); },
+  settle: () => settle(),
   tap: (e) => {
     closeMenu();
     const bd = e.target.closest(".board"); if (!bd) return deselect();
@@ -1494,13 +1514,31 @@ function glideTo(t) {
   _glide = requestAnimationFrame(frame);
 }
 
-function bounds(list) {
-  const it = list || [...boards.filter(onPage).map(b => ({ x: b.x||0, y: (b.y||0)-32, w: b.w||800, h: (b.h||600)+32 })),
+const pageItems = () => [...boards.filter(onPage).map(b => ({ x: b.x||0, y: (b.y||0)-32, w: b.w||800, h: (b.h||600)+32 })),
               ...notes.filter(onPage).map(n => ({ x: n.x||0, y: n.y||0, w: n.kind === "title" ? 600 : n.w||240, h: 100 }))];
+function bounds(list) {
+  const it = list || pageItems();
   if (!it.length) return null;
   return it.reduce((a, i) => ({ x1: Math.min(a.x1, i.x), y1: Math.min(a.y1, i.y),
     x2: Math.max(a.x2, i.x+i.w), y2: Math.max(a.y2, i.y+i.h) }),
     { x1: Infinity, y1: Infinity, x2: -Infinity, y2: -Infinity });
+}
+// A swipe must not end on empty canvas: the middle of the visible area stays over the content.
+function keepInSight() {
+  const b = bounds(); if (!b) return;
+  const a = clearArea(), k = view.k, cx = a.x + a.w / 2, cy = a.y + a.h / 2;
+  view.x = Math.min(cx - b.x1 * k, Math.max(cx - b.x2 * k, view.x));
+  view.y = Math.min(cy - b.y1 * k, Math.max(cy - b.y2 * k, view.y));
+}
+// Between artboards of different heights the middle can still be empty: once the fingers let go,
+// glide back until the nearest item reaches the middle.
+function settle() {
+  const [cx, cy] = areaCentre(), a = clearArea(), k = view.k; let best = null, bd = Infinity;
+  for (const i of pageItems()) {
+    const dx = cx - Math.min(i.x + i.w, Math.max(i.x, cx)), dy = cy - Math.min(i.y + i.h, Math.max(i.y, cy));
+    const d = Math.hypot(dx, dy) * k; if (d < bd) { bd = d; best = [dx * k, dy * k]; }
+  }
+  if (best && bd > 0.12 * Math.min(a.w, a.h)) glideTo({ k, x: view.x + best[0], y: view.y + best[1] });
 }
 const boardBox = (b) => bounds([{ x: b.x || 0, y: (b.y || 0) - 32, w: b.w || 800, h: (b.h || 600) + 32 }]);
 // The part of the viewport no chrome covers: under the top pills, above the touch bar, beside an
@@ -1530,7 +1568,8 @@ function zoomToSelection() {
 /* ---- where the view starts, and remembering it ------------------------------ */
 // The zoom, the page and where each page was left are kept per canvas in this browser, so a
 // reload or a page switch lands where you were. With nothing kept, a page opens centred on its
-// first artboard, zoomed until it fills about `launch.fill` (default 30%) of the visible area.
+// first artboard, zoomed until it fills about `launch.fill` (default 30%) of the visible area. On a
+// phone 30% is too small to read, so without a `launch.fill` the artboard takes all the room it fits.
 const VIEW_KEY = "designboard.view:" + location.pathname + ":" + (DOC.title || "");
 let landed = false, _saveT = 0;
 function loadView() { try { return JSON.parse(localStorage.getItem(VIEW_KEY)) || null; } catch { return null; } }
@@ -1548,7 +1587,9 @@ function saveView(now) {
 }
 function startK(b) {
   const a = clearArea(), w = b.w || 800, h = b.h || 600;
-  const fill = Math.min(1, Math.max(0.05, +(manifest.launch && manifest.launch.fill) || 0.3));
+  const set = +(manifest.launch && manifest.launch.fill);
+  if (!set && compactMq.matches) return fitView(boardBox(b)).k;
+  const fill = Math.min(1, Math.max(0.05, set || 0.3));
   return Math.min(fitView(boardBox(b)).k, Math.sqrt(fill * a.w * a.h / (w * h)));
 }
 function land(k) {   // open this page at zoom k (or the start zoom) where it was left
@@ -1560,6 +1601,7 @@ function land(k) {   // open this page at zoom k (or the start zoom) where it wa
     : bb ? [(bb.x1 + bb.x2) / 2, (bb.y1 + bb.y2) / 2] : [0, 0]);
   const a = clearArea();
   view.k = k; view.x = a.x + a.w / 2 - c[0] * k; view.y = a.y + a.h / 2 - c[1] * k;
+  if (coarseMq.matches) keepInSight();
   landed = true; apply();
 }
 let rt = null;
