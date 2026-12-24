@@ -53,6 +53,7 @@ Optional per-artboard keys:
 | `page` | Which page it belongs to. Omit on a single-page canvas |
 | `print` | `"fixed"` (default, exports as one page) or `"flow"` (paginates) |
 | `interactive` | `true` when the artboard has working controls |
+| `preview` | An image passed with `--image` that a phone shows in place of the live artboard; Play still opens it live. Needed for long pages: a phone rasters live artboards at full size and three times its density, and two landings pass 2 GB and kill the tab. A screenshot about 1000 px wide is enough; retake it when the artboard changes |
 
 **notes** - sticky notes on the canvas, manifest-only, no backing file. `id` is a unique handle of
 1-40 chars (letters, digits, `-`, `_`). `x`/`y`/`w` in canvas px, width 120-2000; height auto-fits,

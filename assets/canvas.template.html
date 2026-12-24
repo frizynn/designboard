@@ -118,6 +118,7 @@
     font-size:11px;letter-spacing:.06em}
   .board-frame{background:#fff;overflow:hidden;box-shadow:0 1px 3px rgb(0 0 0/.4)}
   .board.selected .board-frame{outline:calc(2px * var(--inv)) solid var(--accent);outline-offset:0}
+  .board-frame img{display:block;width:100%;height:100%;object-fit:cover;object-position:top}
   .board-frame iframe{display:block;width:100%;height:100%;border:0;background:#fff;pointer-events:none}
   .note{position:absolute;background:var(--note);color:var(--noteink);padding:12px 14px;
     font-size:12.5px;line-height:1.5;white-space:pre-wrap;cursor:grab;
@@ -729,6 +730,7 @@ function render() {
       if (rec.src !== files[file]) {
         rec.src = files[file];
         const f = rec.el.querySelector("iframe");
+        if (!f) { delete b.preview; rec.el.remove(); shown.delete(file); world.append(makeBoard(b)); continue; }   // edited: the picture is stale
         loaded.delete(f); f.srcdoc = resolve(files[file]);
       }
       continue;
@@ -774,6 +776,16 @@ function makeBoard(b) {
   for (const x of [bd, bx, bp]) x.addEventListener("pointerdown", (ev) => ev.stopPropagation());
   ic.append(bx, bd, bp); strip.append(nm, ic);
   const frame = document.createElement("div"); frame.className = "board-frame";
+  // A phone rasters every live artboard at full size and three times its density, whatever the zoom:
+  // two long pages pass 2 GB and the browser kills the tab. With a `preview` the canvas shows a picture
+  // there, and Play opens the live artboard, one at a time.
+  const shot = coarseMq.matches && b.preview && files[b.preview];
+  if (shot) {
+    const im = document.createElement("img"); im.alt = nameOf(b); im.decoding = "async";
+    im.src = "data:" + MIME[b.preview.split(".").pop().toLowerCase()] + ";base64," + shot;
+    frame.append(im); el.append(strip, frame); wireStrip(strip, cur);
+    shown.set(b.file, { el, src: files[b.file] }); placeBoard(el, b); return el;
+  }
   const f = document.createElement("iframe");
   f.setAttribute("sandbox", "allow-scripts"); f.title = nameOf(b);
   f.srcdoc = resolve(files[b.file]);
@@ -1482,7 +1494,7 @@ touchCamera(viewport, {
     closeMenu();
     const bd = e.target.closest(".board"); if (!bd) return deselect();
     const file = bd.dataset.file;
-    if (e.target.closest(".board-frame") && editsFrames()) { sendPtr(file, "down", e); sendPtr(file, "up", e); }
+    if (e.target.closest(".board-frame") && editsFrames() && frames.has(file)) { sendPtr(file, "down", e); sendPtr(file, "up", e); }
     else selectBoard(file);
   },
   // Double tap frames the artboard under the finger, or everything when it is already framed.

@@ -41,6 +41,8 @@ The project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- A canvas of long pages no longer kills the tab on a phone: an artboard with a `preview` image shows the picture
+  there and goes live only in Play. The seeder warns about large artboards without one.
 - On a touch screen an open prototype scrolls: its page used to take the fingers and stay still.
 - A finger pan stops at the ends of the artboard under it, so a page no longer scrolls off beside a taller one.
 - A swipe that starts on a name strip scrolls instead of dragging the artboard (it drags once selected), and
