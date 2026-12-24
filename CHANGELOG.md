@@ -15,6 +15,8 @@ The project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- On a phone the chrome takes two slim rows instead of three, the first artboard opens as large as it
+  fits, a vertical or horizontal swipe keeps its axis, and a pan never ends on empty canvas.
 - Touch screens and phones: one finger pans with momentum, two fingers pinch around their
   midpoint, a double tap frames the artboard under the finger or everything again, and a double
   tap on a name strip opens it. Safari no longer zooms the page instead of the canvas.

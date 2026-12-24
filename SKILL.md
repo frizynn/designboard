@@ -245,7 +245,7 @@ artboard; the rest act on the canvas. Dragging empty canvas pans.
 down and Delete page. A canvas without `pages` shows one implicit "Page 1"; the first edit makes
 pages explicit and pins every item to its page.
 
-The properties panel starts open and remembers being closed (`localStorage`).
+The properties panel starts open, except on a phone, and remembers being closed (`localStorage`).
 
 **View pill**: **Play** lists prototypes (`"interactive": true`) and static artboards and opens one
 full window, plus Present this page; the panel toggle; and the zoom menu: Zoom in `⌘ +`, Zoom out
@@ -257,9 +257,11 @@ artboard under the finger and a second one frames everything again. A double tap
 opens the artboard. A **touch bar** at the bottom, above the safe area, has 44 px buttons for the
 previous and next artboard of the page (each framed and selected), zoom out, the zoom menu, zoom
 in, fit everything and fit the current artboard (the selected one, else the one nearest the
-middle). Menus hide keyboard shortcuts on touch screens. Under 640 px wide the top row is the page
-menu, a tools menu and Play, the zoom moves to the touch bar, and the properties panel starts
-closed and does not open by itself on a selection. An artboard opened on a touch screen keeps its
+middle). A swipe that starts clearly vertical or horizontal keeps its axis, and a pan never ends on
+empty canvas. Menus hide keyboard shortcuts on touch screens. Under 640 px wide Play and the panel
+toggle sit in the header, Save is in the title menu, a small pill holds the page and tools menus,
+the zoom moves to the touch bar, and the properties panel starts closed and does not open by itself
+on a selection. An artboard opened on a touch screen keeps its
 design size, starts fitted to its width and has its own pinch, pan and double tap; the touch bar
 drives it (fit whole, fit width, steps). A prototype keeps its own taps there, so zoom it with the
 touch bar.
@@ -268,7 +270,7 @@ touch bar.
 this browser (`localStorage`, keyed by the file path and title), so a reload or a page switch
 lands where you were and switching pages keeps the zoom. With nothing kept, a page opens centred
 on its first artboard, zoomed until it covers about 30% of the visible area (never more than fits
-whole). `"launch": {"fill": 0.5}` in `canvas.json` changes that share. Zoom to fit is still in the
+whole); on a phone it takes all the room it fits in. `"launch": {"fill": 0.5}` in `canvas.json` changes that share. Zoom to fit is still in the
 zoom menu, on `⇧ 1` and on the touch bar.
 
 **Artboards**: the name strip selects one and drags it; double-click opens it. Prototypes show a
