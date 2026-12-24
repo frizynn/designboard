@@ -42,6 +42,7 @@ The project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- A page much taller than the screen opens by its first screen, from the top, instead of as a thin strip.
 - On a phone the top pills overlapped and cut each other off, and the properties panel opened
   over the whole canvas. Under 640 px wide the top row is the page menu, a tools menu and Play,
   the zoom moves to the touch bar, and the panel starts closed.

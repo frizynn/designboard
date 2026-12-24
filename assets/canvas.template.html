@@ -1585,7 +1585,13 @@ function saveView(now) {
   };
   if (now === true) put(); else _saveT = setTimeout(put, 250);
 }
+// A long page fitted whole is a thin strip: it opens by its first screen instead, from the top.
+function firstScreen(b) {
+  const a = clearArea(), w = b.w || 800, h = b.h || 600, screen = w * a.h / a.w;
+  return h > screen * 2 ? { ...b, h: Math.round(screen) } : b;
+}
 function startK(b) {
+  b = firstScreen(b);
   const a = clearArea(), w = b.w || 800, h = b.h || 600;
   const set = +(manifest.launch && manifest.launch.fill);
   if (!set && compactMq.matches) return fitView(boardBox(b)).k;
@@ -1597,7 +1603,8 @@ function land(k) {   // open this page at zoom k (or the start zoom) where it wa
   const b = boards.find(x => onPage(x) && files[x.file] !== undefined);
   if (!k && !b) { fit(); landed = true; return; }
   k = clampK(k || startK(b));
-  const bb = bounds(), c = at || (b ? [(b.x || 0) + (b.w || 800) / 2, (b.y || 0) + (b.h || 600) / 2]
+  const bb = bounds(), s0 = b && firstScreen(b);
+  const c = at || (b ? [(b.x || 0) + (b.w || 800) / 2, (b.y || 0) + (s0.h || 600) / 2]
     : bb ? [(bb.x1 + bb.x2) / 2, (bb.y1 + bb.y2) / 2] : [0, 0]);
   const a = clearArea();
   view.k = k; view.x = a.x + a.w / 2 - c[0] * k; view.y = a.y + a.h / 2 - c[1] * k;

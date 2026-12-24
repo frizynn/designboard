@@ -116,6 +116,7 @@ ok("the view is remembered per canvas and a page switch keeps the zoom",
 ok("a touch pan keeps the content in sight and a phone starts with the panel closed",
   /pan: \(dx, dy\) => \{[^}]*keepInSight\(\);/.test(tpl) && /settle: \(\) => settle\(\)/.test(tpl) &&
   /showSide\(sidePref \? sidePref !== "0" : !compactMq\.matches\)/.test(tpl));
+ok("a long page opens by its first screen", /function startK\(b\) \{\s*b = firstScreen\(b\);/.test(tpl) && /s0 = b && firstScreen\(b\)/.test(tpl));
 writeFileSync(join(dir, "fill.json"), JSON.stringify({ launch: { view: "canvas", fill: 2 } }));
 ok("rejects a launch fill outside (0, 1]",
   /launch\.fill must be/.test(rejects(["--template", TPL, "--out", "a-poster.html", "--title", "A Poster",
