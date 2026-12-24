@@ -18,8 +18,7 @@ The project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - On a phone the chrome takes two slim rows instead of three, the first artboard opens as large as it
   fits, a vertical or horizontal swipe keeps its axis, and a pan never ends on empty canvas.
 - Touch screens and phones: one finger pans with momentum, two fingers pinch around their
-  midpoint, a double tap frames the artboard under the finger or everything again, and a double
-  tap on a name strip opens it. Safari no longer zooms the page instead of the canvas.
+  midpoint, a double tap frames the artboard under the finger or everything again. Safari no longer zooms the page instead of the canvas.
 - A touch bar with 44 px buttons: previous and next artboard, zoom out, zoom menu, zoom in, fit
   everything and fit the current artboard. Menus hide keyboard shortcuts on touch screens.
 - An artboard opened on a touch screen keeps its design size, starts fitted to its width and has
@@ -42,6 +41,10 @@ The project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- On a touch screen an open prototype scrolls: its page used to take the fingers and stay still.
+- A finger pan stops at the ends of the artboard under it, so a page no longer scrolls off beside a taller one.
+- A swipe that starts on a name strip scrolls instead of dragging the artboard (it drags once selected), and
+  two taps on the strip no longer open it full window. A double tap on a long page zooms in and back to its width.
 - A page much taller than the screen opens by its first screen, from the top, instead of as a thin strip.
 - On a phone the top pills overlapped and cut each other off, and the properties panel opened
   over the whole canvas. Under 640 px wide the top row is the page menu, a tools menu and Play,

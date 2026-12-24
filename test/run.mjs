@@ -114,8 +114,12 @@ ok("touch bar buttons are at least 44 px and touch menus hide keyboard shortcuts
 ok("the view is remembered per canvas and a page switch keeps the zoom",
   /localStorage\.setItem\(VIEW_KEY/.test(tpl) && /function goPage\(id\) \{[\s\S]{0,200}const k = view\.k;[\s\S]{0,200}land\(k\);/.test(tpl));
 ok("a touch pan keeps the content in sight and a phone starts with the panel closed",
-  /pan: \(dx, dy\) => \{[^}]*keepInSight\(\);/.test(tpl) && /settle: \(\) => settle\(\)/.test(tpl) &&
+  /pan: \(dx, dy\) => \{[^}]*keepInSight\(y0\);/.test(tpl) && /settle: \(\) => settle\(\)/.test(tpl) &&
   /showSide\(sidePref \? sidePref !== "0" : !compactMq\.matches\)/.test(tpl));
+ok("a swipe on a name strip scrolls unless its artboard is selected, and two taps there do not open it",
+  /if \(strip && !readOnly && boardSel === strip\.closest/.test(tpl) && /if \(!coarseMq\.matches\) focusOn\(cur\(\)\)/.test(tpl));
+ok("an open prototype scrolls natively under the fingers",
+  /#focus \.fwrap\.own\{overflow:auto;touch-action:auto/.test(tpl) && /active: \(\) => !!fcam && !fcam\.box/.test(tpl));
 ok("a long page opens by its first screen", /function startK\(b\) \{\s*b = firstScreen\(b\);/.test(tpl) && /s0 = b && firstScreen\(b\)/.test(tpl));
 writeFileSync(join(dir, "fill.json"), JSON.stringify({ launch: { view: "canvas", fill: 2 } }));
 ok("rejects a launch fill outside (0, 1]",

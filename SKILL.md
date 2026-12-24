@@ -159,8 +159,8 @@ The chrome follows a small motion contract; keep it if you touch the template.
   and trackpad scrolling native but hands every finger to `touchCamera`: one finger pans (8 px
   slop, then 1:1, then momentum with a 325 ms decay when released moving), two fingers zoom around
   their midpoint and pan with it, a tap selects and a double tap frames. Safari's own `gesture*`
-  events stand down while the camera holds fingers, or a pinch would zoom twice. A name strip, a
-  note and the drawing tools keep a single finger for their own drag; a second finger turns it
+  events stand down while the camera holds fingers, or a pinch would zoom twice. A selected
+  artboard's name strip, a note and the drawing tools keep a single finger for their own drag; a second finger turns it
   into a pinch and drops a half-drawn stroke. Shortcut moves (double tap, the touch bar) glide in
   240 ms, zoom geometric and centre linear; `prefers-reduced-motion` jumps. Test with
   `Input.dispatchTouchEvent` under touch emulation and read the zoom back from `#world`.
@@ -253,8 +253,8 @@ full window, plus Present this page; the panel toggle; and the zoom menu: Zoom i
 
 **Touch screens and phones**: one finger pans with momentum, two fingers pinch around their
 midpoint, a tap selects (an element with Select, the artboard otherwise), a double tap frames the
-artboard under the finger and a second one frames everything again. A double tap on a name strip
-opens the artboard. A **touch bar** at the bottom, above the safe area, has 44 px buttons for the
+artboard under the finger and a second one frames everything again. Its Play or Open
+button opens an artboard. A **touch bar** at the bottom, above the safe area, has 44 px buttons for the
 previous and next artboard of the page (each framed and selected), zoom out, the zoom menu, zoom
 in, fit everything and fit the current artboard (the selected one, else the one nearest the
 middle). A swipe that starts clearly vertical or horizontal keeps its axis, and a pan never ends on
@@ -262,7 +262,8 @@ empty canvas. Menus hide keyboard shortcuts on touch screens. Under 640 px wide 
 toggle sit in the header, Save is in the title menu, a small pill holds the page and tools menus,
 the zoom moves to the touch bar, and the properties panel starts closed and does not open by itself
 on a selection. An artboard opened on a touch screen keeps its
-design size, starts fitted to its width and has its own pinch, pan and double tap; the touch bar
+design size, starts fitted to its width and has its own pinch, pan and double tap (a prototype
+keeps the fingers and scrolls natively, zoom on the touch bar); the touch bar
 drives it (fit whole, fit width, steps). A prototype keeps its own taps there, so zoom it with the
 touch bar.
 

@@ -243,6 +243,9 @@
   #focus .fwrap.cam{display:block;position:relative;overflow:hidden;touch-action:none}
   #focus .fwrap.cam iframe{position:absolute;left:0;top:0;transform-origin:0 0;
     box-shadow:0 1px 3px rgb(0 0 0/.4)}
+  /* a prototype takes the fingers itself, so what is around it scrolls natively */
+  #focus .fwrap.own{overflow:auto;touch-action:auto;overscroll-behavior:contain}
+  #focus .fbox{position:relative;overflow:hidden;box-sizing:content-box}
 
   /* touch bar: zoom and artboard shortcuts, shown on touch screens and narrow windows */
   #mbar{position:fixed;z-index:35;left:50%;bottom:calc(10px + env(safe-area-inset-bottom));
@@ -802,13 +805,10 @@ function wireStrip(strip, cur) {   // the name strip selects the artboard and dr
     d.moved = true; b.x = Math.round(d.bx + dx); b.y = Math.round(d.by + dy);
     const rec = shown.get(b.file); if (rec) placeBoard(rec.el, b); });
   const end = () => { if (d && d.moved) { commitCanvas("move artboard"); if (boardSel === b.file) drawProps(); } d = null; };
-  let tapAt = 0;   // touch has no reliable dblclick: two quick taps open the artboard
-  strip.addEventListener("pointerup", (ev) => {
-    if (ev.pointerType === "touch" && !(d && d.moved) && !pinching) {
-      if (ev.timeStamp - tapAt < 320) { tapAt = 0; openBoard(cur()); } else tapAt = ev.timeStamp; }
-    end(); });
+  strip.addEventListener("pointerup", end);
   strip.addEventListener("pointercancel", end);
-  strip.addEventListener("dblclick", (ev) => { ev.stopPropagation(); openBoard(cur()); });
+  // Fingers open an artboard only with its button: two taps there are too often an accident.
+  strip.addEventListener("dblclick", (ev) => { ev.stopPropagation(); if (!coarseMq.matches) focusOn(cur()); });
 }
 // Panning is native scrolling: #viewport scrolls #space on the compositor thread with the
 // platform's momentum, so it never waits on this page's JavaScript. `view` (screen px of the world
@@ -1469,10 +1469,13 @@ touchCamera(viewport, {
   active: () => true,
   owns: (e) => {
     const t = e.target;
-    if (t.closest("button") || (!readOnly && t.closest(".board-strip, .note"))) return false;
+    if (t.closest("button") || (!readOnly && t.closest(".note"))) return false;
+    // A swipe that starts on a name strip scrolls; the strip drags only an artboard already selected.
+    const strip = t.closest(".board-strip");
+    if (strip && !readOnly && boardSel === strip.closest(".board").dataset.file) return false;
     return !(["pen", "arrow", "note"].includes(mode) && !readOnly);
   },
-  pan: (dx, dy) => { view.x += dx; view.y += dy; keepInSight(); touched = true; apply(); },
+  pan: (dx, dy) => { const y0 = view.y; view.x += dx; view.y += dy; keepInSight(y0); touched = true; apply(); },
   zoom: (f, x, y) => { const r = vpRect(); zoomBy(f, x - r.left, y - r.top); },
   settle: () => settle(),
   tap: (e) => {
@@ -1485,8 +1488,12 @@ touchCamera(viewport, {
   // Double tap frames the artboard under the finger, or everything when it is already framed.
   dbl: (e) => {
     const bd = e.target.closest(".board"), b = bd && boardOf(bd.dataset.file);
-    if (b && e.target.closest(".board-strip")) return openBoard(b);
-    const t = b && fitView(boardBox(b));
+    const s = b && firstScreen(b), t = b && fitView(boardBox(s));
+    if (b && s !== b) {   // a long page toggles between its width and a closer look, where the finger is
+      const r = vpRect(), wide = Math.abs(view.k / t.k - 1) < 0.05;
+      const q = zoomView(wide ? Math.min(KMAX, Math.max(1, t.k * 2.5)) : t.k, e.clientX - r.left, e.clientY - r.top);
+      return glideTo(wide ? q : { k: t.k, x: t.x, y: q.y });
+    }
     const framed = t && Math.abs(view.k / t.k - 1) < 0.05 && Math.hypot(view.x - t.x, view.y - t.y) < 24;
     glideTo(t && !framed ? t : fitView(bounds()));
   },
@@ -1523,22 +1530,34 @@ function bounds(list) {
     x2: Math.max(a.x2, i.x+i.w), y2: Math.max(a.y2, i.y+i.h) }),
     { x1: Infinity, y1: Infinity, x2: -Infinity, y2: -Infinity });
 }
-// A swipe must not end on empty canvas: the middle of the visible area stays over the content.
-function keepInSight() {
-  const b = bounds(); if (!b) return;
-  const a = clearArea(), k = view.k, cx = a.x + a.w / 2, cy = a.y + a.h / 2;
-  view.x = Math.min(cx - b.x1 * k, Math.max(cx - b.x2 * k, view.x));
-  view.y = Math.min(cy - b.y1 * k, Math.max(cy - b.y2 * k, view.y));
+// A swipe must not end on empty canvas. Up and down, the limit is the item under the middle, not the
+// whole page: a tall neighbour off screen would let it scroll away. Taller than the screen, it stops
+// at its own ends; shorter, it can reach the middle.
+function sightY(x) {
+  const a = clearArea(), k = view.k, wx = (a.x + a.w / 2 - x) / k;
+  const col = pageItems().filter(i => wx >= i.x && wx <= i.x + i.w), b = bounds(col.length ? col : undefined);
+  const tall = (b.y2 - b.y1) * k > a.h, pad = tall ? 24 : a.h / 2;
+  return [(tall ? a.y + a.h - pad : a.y + pad) - b.y2 * k, a.y + pad - b.y1 * k];
 }
-// Between artboards of different heights the middle can still be empty: once the fingers let go,
-// glide back until the nearest item reaches the middle.
+function keepInSight(y0 = view.y) {
+  const b = bounds(); if (!b) return;
+  const a = clearArea(), k = view.k, cx = a.x + a.w / 2;
+  view.x = Math.min(cx - b.x1 * k, Math.max(cx - b.x2 * k, view.x));
+  const [lo, hi] = sightY(view.x);   // already past an end (a neighbour of another height): no jump, only no further
+  view.y = Math.min(Math.max(hi, y0), Math.max(Math.min(lo, y0), view.y));
+}
+// Between artboards, or beside one of another height, the middle can still be empty: once the
+// fingers let go, glide until the nearest item is under it and inside its own ends.
 function settle() {
-  const [cx, cy] = areaCentre(), a = clearArea(), k = view.k; let best = null, bd = Infinity;
+  if (!pageItems().length) return;
+  const [cx, cy] = areaCentre(), a = clearArea(), k = view.k; let best = 0, bd = Infinity;
   for (const i of pageItems()) {
     const dx = cx - Math.min(i.x + i.w, Math.max(i.x, cx)), dy = cy - Math.min(i.y + i.h, Math.max(i.y, cy));
-    const d = Math.hypot(dx, dy) * k; if (d < bd) { bd = d; best = [dx * k, dy * k]; }
+    const d = Math.hypot(dx, dy) * k; if (d < bd) { bd = d; best = dx * k; }
   }
-  if (best && bd > 0.12 * Math.min(a.w, a.h)) glideTo({ k, x: view.x + best[0], y: view.y + best[1] });
+  const x = view.x + (bd > 0.12 * Math.min(a.w, a.h) ? best : 0), [lo, hi] = sightY(x);
+  const y = Math.min(hi, Math.max(lo, view.y));
+  if (Math.hypot(x - view.x, y - view.y) > 1) glideTo({ k, x, y });
 }
 const boardBox = (b) => bounds([{ x: b.x || 0, y: (b.y || 0) - 32, w: b.w || 800, h: (b.h || 600) + 32 }]);
 // The part of the viewport no chrome covers: under the top pills, above the touch bar, beside an
@@ -1608,7 +1627,7 @@ function land(k) {   // open this page at zoom k (or the start zoom) where it wa
     : bb ? [(bb.x1 + bb.x2) / 2, (bb.y1 + bb.y2) / 2] : [0, 0]);
   const a = clearArea();
   view.k = k; view.x = a.x + a.w / 2 - c[0] * k; view.y = a.y + a.h / 2 - c[1] * k;
-  if (coarseMq.matches) keepInSight();
+  if (coarseMq.matches) { keepInSight(); const [lo, hi] = sightY(view.x); view.y = Math.min(hi, Math.max(lo, view.y)); }
   landed = true; apply();
 }
 let rt = null;
@@ -1881,12 +1900,8 @@ mZoom.onclick = () => openMenu(mZoom, fcam ? [
 
 /* ---- focus / print / save ------------------------------------------------- */
 const focusEl = $("#focus"), fwrap = focusEl.querySelector(".fwrap");
-let focusFile = null, _opened = 0;
-let fcam = null;   // { f, w, h, x, y, k } while an artboard is open on a touch screen
-function openBoard(b) {   // a touch double tap can also arrive as a dblclick: open once
-  const now = performance.now(); if (now - _opened < 600) return;
-  _opened = now; focusOn(b);
-}
+let focusFile = null;
+let fcam = null;   // { f, w, h, x, y, k, box } while an artboard is open on a touch screen
 async function focusOn(b) {
   closeMenu(); focusFile = b.file;
   await sync([b.file]);
@@ -1895,10 +1910,12 @@ async function focusOn(b) {
   const f = document.createElement("iframe");
   f.setAttribute("sandbox", "allow-scripts allow-forms allow-modals"); f.title = nameOf(b);
   f.srcdoc = resolve(files[b.file], false);
-  fwrap.append(f); focusEl.classList.add("on");
-  fcam = null; fwrap.classList.toggle("cam", coarseMq.matches);
+  const box = coarseMq.matches && b.interactive ? document.createElement("div") : null;
+  if (box) { box.className = "fbox"; box.append(f); }
+  fwrap.append(box || f); focusEl.classList.add("on");
+  fcam = null; fwrap.classList.toggle("cam", coarseMq.matches); fwrap.classList.toggle("own", !!box);
   if (coarseMq.matches) {
-    fcam = { f, w: b.w || 800, h: b.h || 600, x: 0, y: 0, k: 1 };
+    fcam = { f, box, w: b.w || 800, h: b.h || 600, x: 0, y: 0, k: 1 };
     f.style.width = fcam.w + "px"; f.style.height = fcam.h + "px";
     if (!b.interactive) f.style.pointerEvents = "none";   // a prototype keeps its taps
     fFit(true);
@@ -1908,7 +1925,7 @@ async function focusOn(b) {
   const d = deck(); $("#focus-prev").hidden = $("#focus-next").hidden = d.length < 2;
 }
 function unfocus() { focusEl.classList.remove("on"); fwrap.textContent = ""; focusFile = null;
-  fcam = null; fwrap.classList.remove("cam"); mbar.hidden = false; paintZoom(); }
+  fcam = null; fwrap.classList.remove("cam", "own"); mbar.hidden = false; paintZoom(); }
 // The open artboard's camera: fit its width, fit it whole, pinch, pan and double tap, kept on screen.
 const FPAD = 12;
 function fArea() {
@@ -1918,6 +1935,13 @@ function fArea() {
 }
 function paintF() {
   const a = fArea(), c = fcam, W = c.w * c.k, H = c.h * c.k;
+  if (c.box) {
+    const mx = Math.max(FPAD, (a.w - W) / 2), my = Math.max(FPAD, (a.h - H) / 2);
+    Object.assign(c.box.style, { width: W + "px", height: H + "px",
+      padding: `${my}px ${mx}px ${my + fwrap.clientHeight - a.h}px` });
+    c.f.style.transform = `translate(${mx}px,${my}px) scale(${c.k})`;
+    fwrap.scrollTo(-c.x, -c.y); return paintZoom();
+  }
   c.x = W + 2 * FPAD <= a.w ? (a.w - W) / 2 : Math.min(FPAD, Math.max(a.w - W - FPAD, c.x));
   c.y = H + 2 * FPAD <= a.h ? (a.h - H) / 2 : Math.min(FPAD, Math.max(a.h - H - FPAD, c.y));
   c.f.style.transform = `translate(${c.x}px,${c.y}px) scale(${c.k})`; paintZoom();
@@ -1926,14 +1950,15 @@ const fWidthK = () => clampK((fArea().w - 2 * FPAD) / fcam.w);
 function fFit(width) {
   const a = fArea();
   fcam.k = width ? fWidthK() : clampK(Math.min((a.w - 2 * FPAD) / fcam.w, (a.h - 2 * FPAD) / fcam.h));
-  fcam.x = 0; fcam.y = FPAD; paintF();
+  fcam.x = 0; fcam.y = fcam.box ? 0 : FPAD; paintF();
 }
 function fZoom(f, x, y) {
-  const a = fArea(), c = fcam; if (x === undefined) { x = a.w / 2; y = a.h / 2; }
+  const a = fArea(), c = fcam; if (c.box) { c.x = -fwrap.scrollLeft; c.y = -fwrap.scrollTop; }
+  if (x === undefined) { x = a.w / 2; y = a.h / 2; }
   const k = clampK(c.k * f); c.x = x - (x - c.x) * k / c.k; c.y = y - (y - c.y) * k / c.k; c.k = k; paintF();
 }
 touchCamera(fwrap, {
-  active: () => !!fcam, owns: () => true, tap: () => {}, cancel: () => {},
+  active: () => !!fcam && !fcam.box, owns: () => true, tap: () => {}, cancel: () => {},
   pan: (dx, dy) => { fcam.x += dx; fcam.y += dy; paintF(); },
   zoom: (f, x, y) => { const a = fArea(); fZoom(f, x - a.left, y - a.top); },
   dbl: (e) => { const a = fArea(), base = fWidthK();
@@ -2123,7 +2148,7 @@ function showSlide(i) {
   const d = deck(); if (!d.length) return;
   slide = (i + d.length) % d.length;
   const b = d[slide];
-  fwrap.textContent = ""; fcam = null; fwrap.classList.remove("cam");
+  fwrap.textContent = ""; fcam = null; fwrap.classList.remove("cam", "own");
   const f = document.createElement("iframe");
   f.setAttribute("sandbox", "allow-scripts"); f.title = nameOf(b);
   f.srcdoc = resolve(files[b.file], false);
