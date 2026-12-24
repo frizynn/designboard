@@ -270,7 +270,8 @@ touch bar.
 this browser (`localStorage`, keyed by the file path and title), so a reload or a page switch
 lands where you were and switching pages keeps the zoom. With nothing kept, a page opens centred
 on its first artboard, zoomed until it covers about 30% of the visible area (never more than fits
-whole); on a phone it takes all the room it fits in. `"launch": {"fill": 0.5}` in `canvas.json` changes that share. Zoom to fit is still in the
+whole); on a phone it takes all the room it fits in, and
+a page over two screens tall opens by its first screen. `"launch": {"fill": 0.5}` in `canvas.json` changes that share. Zoom to fit is still in the
 zoom menu, on `⇧ 1` and on the touch bar.
 
 **Artboards**: the name strip selects one and drags it; double-click opens it. Prototypes show a
